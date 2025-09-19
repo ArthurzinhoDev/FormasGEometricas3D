@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sólidos Geométricos Corrigido</title>
+    <style>
+        /* CSS para estilizar a página e garantir responsividade */
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #282c34; /* NOVA COR DE FUNDO */
+            color: #ffffff;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+        }
+
+        #info {
+            position: absolute;
+            top: 20px;
+            width: 100%;
+            z-index: 100;
+            text-align: center;
+        }
+
+        h1 {
+            margin: 0;
+            font-weight: 300;
+            font-size: 1.8em;
+        }
+
+        p {
+            font-size: 0.9em;
+            color: #cccccc;
+        }
+        
+        #container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        
+        #webgl-canvas, #labels-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        #labels-container {
+            pointer-events: none;
+        }
+
+        .label {
+            color: #FFF;
+            background-color: rgba(0, 0, 0, 0.7);
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 14px;
+            pointer-events: auto;
+            white-space: nowrap; /* Evita que o texto quebre linha */
+        }
+
+        /* MEDIA QUERY PARA RESPONSIVIDADE NO CELULAR */
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 1.4em;
+            }
+            p {
+                font-size: 0.8em;
+            }
+            .label {
+                font-size: 11px; /* Diminui a fonte das etiquetas */
+                padding: 3px 6px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        <h1>Visualização de Sólidos Geométricos</h1>
+        <p>Use o mouse ou o toque para interagir com a cena.</p>
+    </div>
+
+    <div id="container">
+        <canvas id="webgl-canvas"></canvas>
+        <div id="labels-container"></div>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.163.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.163.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+        // --- Variáveis Globais ---
+        let scene, camera, renderer, labelRenderer, controls;
+        let tetraedro, cilindro;
+        // CORREÇÃO: Declaradas aqui para terem escopo global e serem acessíveis por todas as funções.
+        let geometriaTetraedro, geometriaCilindro; 
+        
+        // --- Constantes das Formas ---
+        const arestaTetraedro = 17;
+        const alturaCilindro = 50;
+        const raioCilindro = 3.42;
+
+        function init() {
+            // 1. CENA
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color('#282c34');
+
+            // 2. CÂMERA
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+
+            // 3. RENDERIZADOR WEBGL
+            renderer = new THREE.WebGLRenderer({
+                canvas: document.querySelector('#webgl-canvas'),
+                antialias: true
+            });
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.setSize(window.innerWidth, window.innerHeight);
+
+            // 4. RENDERIZADOR CSS2D
+            labelRenderer = new CSS2DRenderer();
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+            document.getElementById('labels-container').appendChild(labelRenderer.domElement);
+
+            // 5. CONTROLES
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+
+            // 6. LUZES
+            scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 1.5);
+            directionalLight.position.set(50, 50, 50);
+            scene.add(directionalLight);
+            
+            // 7. PLANO 3D (GRADE)
+            scene.add(new THREE.GridHelper(150, 30, 0x888888, 0x444444));
+
+            createShapes();
+            setupResponsiveLayout();
+            window.addEventListener('resize', onWindowResize);
+            animate();
+        }
+
+        function createShapes() {
+            // A. TETRAEDRO
+            const raioTetraedro = arestaTetraedro * (Math.sqrt(6) / 4);
+            // CORREÇÃO: Atribuindo às variáveis globais, sem 'const'
+            geometriaTetraedro = new THREE.TetrahedronGeometry(raioTetraedro, 0);
+            const materialTetraedro = new THREE.MeshStandardMaterial({ color: 0xffa500, metalness: 0.3, roughness: 0.5 });
+            tetraedro = new THREE.Mesh(geometriaTetraedro, materialTetraedro);
+            
+            const edgesTetra = new THREE.EdgesGeometry(geometriaTetraedro);
+            const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 2 });
+            const wireframeTetra = new THREE.LineSegments(edgesTetra, lineMat);
+            tetraedro.add(wireframeTetra);
+            scene.add(tetraedro);
+            
+            const divAresta = document.createElement('div');
+            divAresta.className = 'label';
+            divAresta.textContent = `Aresta = ${arestaTetraedro} cm`;
+            const labelAresta = new CSS2DObject(divAresta);
+            labelAresta.position.set(0, -raioTetraedro * 0.7, 0);
+            tetraedro.add(labelAresta);
+
+            // B. CILINDRO
+            // CORREÇÃO: Atribuindo às variáveis globais, sem 'const'
+            geometriaCilindro = new THREE.CylinderGeometry(raioCilindro, raioCilindro, alturaCilindro, 32);
+            const materialCilindro = new THREE.MeshStandardMaterial({ color: 0xadd8e6, metalness: 0.3, roughness: 0.5 });
+            cilindro = new THREE.Mesh(geometriaCilindro, materialCilindro);
+            
+            const edgesCil = new THREE.EdgesGeometry(geometriaCilindro);
+            const wireframeCil = new THREE.LineSegments(edgesCil, lineMat);
+            cilindro.add(wireframeCil);
+            scene.add(cilindro);
+            
+            const divAltura = document.createElement('div');
+            divAltura.className = 'label';
+            divAltura.textContent = `h = ${alturaCilindro} cm`;
+            const labelAltura = new CSS2DObject(divAltura);
+            labelAltura.position.set(raioCilindro + 2, 0, 0);
+            cilindro.add(labelAltura);
+
+            const divRaio = document.createElement('div');
+            divRaio.className = 'label';
+            divRaio.textContent = `r = ${raioCilindro} cm`;
+            const labelRaio = new CSS2DObject(divRaio);
+            labelRaio.position.set(0, -alturaCilindro / 2, raioCilindro + 1);
+            cilindro.add(labelRaio);
+        }
+
+        function setupResponsiveLayout() {
+            const isMobile = window.innerWidth <= 768;
+
+            geometriaTetraedro.computeBoundingBox();
+            const alturaTetraedro = geometriaTetraedro.boundingBox.max.y - geometriaTetraedro.boundingBox.min.y;
+            
+            if (isMobile) {
+                cilindro.position.set(0, alturaCilindro / 2, -30);
+                tetraedro.position.set(0, alturaTetraedro / 2, 25);
+                camera.position.set(0, 50, 110);
+            } else {
+                cilindro.position.set(40, alturaCilindro / 2, 0);
+                tetraedro.position.set(-40, alturaTetraedro / 2, 0);
+                camera.position.set(0, 50, 120);
+            }
+            controls.target.set(0, 20, 0);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            labelRenderer.setSize(window.innerWidth, window.innerHeight);
+            setupResponsiveLayout();
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+            labelRenderer.render(scene, camera);
+        }
+
+        init();
+    </script>
+</body>
+</html>
